@@ -1,0 +1,67 @@
+:root{
+  --bg:#f6f8fb;
+  --card:#ffffff;
+  --accent:#2b6cb0;
+  --muted:#6b7280;
+  --border:#e6e9ef;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  background:var(--bg);
+  color:#0f172a;
+  -webkit-font-smoothing:antialiased;
+}
+
+.container{
+  max-width:1100px;
+  margin:22px auto;
+  padding:20px;
+}
+
+header h1{margin:0;font-size:22px}
+.subtitle{margin:6px 0 16px;color:var(--muted)}
+
+main{display:grid;gap:16px}
+.controls{
+  background:var(--card);
+  padding:14px;border-radius:12px;border:1px solid var(--border);
+}
+.controls label{display:block;margin-bottom:8px;font-size:14px}
+.controls input[type="number"]{width:80px;padding:6px;margin-left:8px;border:1px solid var(--border);border-radius:6px}
+.controls textarea{
+  width:100%;height:120px;padding:10px;border-radius:8px;border:1px solid var(--border);
+  font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;font-size:13px;resize:vertical;
+}
+
+.buttons{margin-top:8px;display:flex;gap:8px}
+button{
+  background:var(--accent);color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;
+}
+#resetBtn{background:#e5e7eb;color:#111}
+#stepBtn{background:#4c51bf}
+
+.info{margin-top:8px;color:var(--muted);font-size:13px}
+
+.visual{
+  display:flex;gap:12px;
+  align-items:flex-start;
+}
+#canvas{
+  flex:1;border-radius:10px;background:#fff;border:1px solid var(--border);box-shadow:0 1px 2px rgba(15,23,42,0.04)
+}
+.logbox{
+  width:320px;background:var(--card);padding:10px;border-radius:10px;border:1px solid var(--border)
+}
+.log{height:330px;overflow:auto;background:#f8fafc;padding:8px;border-radius:6px;border:1px dashed #eef2ff;font-family:ui-monospace, monospace;font-size:13px}
+
+.result{background:var(--card);padding:12px;border-radius:10px;border:1px solid var(--border)}
+.tableWrap{overflow:auto}
+
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--border);padding:6px;text-align:center}
+th{background:#f1f5f9}
+
+footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}

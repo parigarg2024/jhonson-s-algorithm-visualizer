@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Johnson's Algorithm — Visualizer (Polished)</title>
+<style>
+  :root{
+    --bg:#0f172a;
+    --card:#0f172a; /* container background kept dark */
+    --panel:#0b1220;
+    --accent:#60a5fa;
+    --muted:#94a3b8;
+    --glass: rgba(255,255,255,0.03);
+    --glass-2: rgba(255,255,255,0.02);
+    --success:#34d399;
+    --danger:#fb7185;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:
+  linear-gradient(180deg,#071024 0%, #041029 100%); color:#e6eef8;}
+  .wrap{max-width:1200px;margin:18px auto;padding:18px;display:grid;grid-template-columns:360px 1fr;gap:18px}
+  .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:14px;border-radius:12px; box-shadow: 0 8px 30px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03)}
+  header.appHeader{grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; margin-bottom:6px}
+  header h1{font-size:18px;margin:0}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  .controls h3{margin:0 0 8px 0;font-size:14px}
+  label.field{display:block;margin:8px 0;font-size:13px;color:var(--muted)}
+  input[type=number], select, textarea{
+    width:100%; padding:8px 10px; margin-top:6px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);
+    background:transparent; color:inherit; font-family:ui-monospace, monospace; font-size:13px
+  }
+  textarea{min-height:110px; resize:vertical}
+  .row{display:flex; gap:8px}
+  .btn{
+    display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:10px; border:none; cursor:pointer;
+    background:linear-gradient(180deg,var(--accent), #3b82f6); color:#06233e; font-weight:700; box-shadow:0 6px 18px rgba(59,130,246,0.12)
+  }
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04); color:var(--muted); font-weight:600}
+  .muted{color:var(--muted); font-size:13px}
+  .visualArea{display:flex; gap:14px; align-items:flex-start}
+  svg#canvas{width:100%; height:560px; background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00)); border-radius:10px; border:1px solid rgba(255,255,255,0.03)}
+  .sideLog{width:320px; display:flex; flex-direction:column; gap:10px}
+  .log{background:var(--glass); padding:10px; border-radius:8px; height:360px; overflow:auto; border:1px dashed rgba(255,255,255,0.02); font-family:ui-monospace, monospace; font-size:13px;}
+  .resultBox{background:var(--glass-2); padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.02)}
+  table{width:100%; border-collapse:collapse; font-size:13px}
+  th,td{padding:6px;border-bottom:1px solid rgba(255,255,255,0.03); text-align:center; color:#dbeafe}
+  th{font-weight:700; color:#bfdbfe}
+  .small{font-size:12px; color:var(--muted)}
+  .controls .presetRow{display:flex; gap:8px; margin-top:8px}
+  .node{cursor:pointer; transition:transform .12s ease}
+  .node:hover{transform:scale(1.06)}
+  .edge{stroke:#94a3b8; stroke-width:1.6; opacity:0.9}
+  .edgeLabel{fill:#cfe8ff; font-size:12px}
+  .nodeCircle{fill:linear-gradient(#fff,#fff); stroke:#60a5fa; stroke-width:1.4}
+  .nodeFill{fill:#0b1224}
+  .nodeText{font-size:13px; fill:#dbeafe}
+  .highlight{stroke:#34d399 !important; stroke-width:3 !important; opacity:1}
+  .pathEdge{stroke:#34d399 !important; stroke-width:3.2 !important}
+  .selectedNode{stroke:#fbbf24; stroke-width:3}
+  .hint{font-size:12px; color:var(--muted)}
+  .flex{display:flex; gap:8px; align-items:center}
+  .bottomActions{display:flex; justify-content:space-between; margin-top:10px}
+  .file{display:flex; gap:8px; align-items:center}
+  .badge{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03); font-weight:700; color:var(--muted); font-size:13px}
+  @media(max-width:980px){ .wrap{grid-template-columns:1fr; padding:12px} .sideLog{width:100%} svg#canvas{height:420px} }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="appHeader"><div>
+      <h1>Johnson's Algorithm Visualizer</h1>
+      <p class="muted">Interactive — supports negative edges / negative-cycle detection • drag nodes • click to get paths</p>
+    </div>
+    <div class="badge">DSA Project</div></header>
+
+    <!-- LEFT COLUMN: controls -->
+    <section class="panel controls">
+      <h3>Graph Input</h3>
+      <label class="field">Vertices (n)
+        <input id="nInput" type="number" min="1" value="6"/>
+      </label>
+
+      <label class="field">Edges (one per line: <code>u v w</code>)
+        <textarea id="edgeInput" spellcheck="false">0 1 7
+0 2 9
+0 5 14
+1 2 10
+1 3 15
+2 3 11
+2 5 2
+3 4 6
+4 5 9</textarea>
+      </label>
+
+      <div class="presetRow">
+        <button class="btn" id="runBtn">Run Johnson</button>
+        <button class="btn ghost" id="stepBtn">Step</button>
+        <button class="btn ghost" id="resetBtn">Reset</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="small">Presets</div>
+        <div style="display:flex; gap:8px; margin-top:6px">
+          <select id="presetSelect">
+            <option value="">Choose preset...</option>
+            <option value="sparse">Sparse demo (6 nodes)</option>
+            <option value="negEdge">Negative edge demo</option>
+            <option value="negCycle">Negative cycle demo</option>
+          </select>
+          <button class="btn ghost" id="loadPreset">Load</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="file small">Upload edge list (u v w):
+          <input id="fileInput" type="file" accept=".txt,.csv" style="background:transparent;color:inherit;border:none;"/>
+        </div>
+      </div>
+
+      <div class="bottomActions">
+        <div class="small hint">Tip: click one node (source) then another (target) to highlight the shortest path</div>
+        <div style="display:flex; gap:8px">
+          <button class="btn ghost" id="exportCSV">Export CSV</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: visualization + log -->
+    <section>
+      <div class="panel visualArea" style="padding:12px">
+        <svg id="canvas" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="sideLog">
+          <div class="resultBox">
+            <div style="display:flex; justify-content:space-between; align-items:center">
+              <div>
+                <strong>Shortest Path</strong>
+                <div class="small muted">Click nodes to select source & target</div>
+              </div>
+              <div id="pathCost" class="small muted">Cost: —</div>
+            </div>
+            <div id="pathList" class="small" style="margin-top:8px">Path: —</div>
+            <div style="margin-top:8px" id="downloadArea"></div>
+          </div>
+
+          <div class="logbox panel" style="padding:10px">
+            <h4 style="margin:0 0 8px 0">Execution Log</h4>
+            <div id="log" class="log"></div>
+            <div style="display:flex; gap:8px; margin-top:8px">
+              <button class="btn ghost" id="clearLog">Clear</button>
+              <button class="btn" id="showMatrix">Show matrix</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:12px">
+        <h3 style="margin-top:0">All-pairs shortest-path matrix</h3>
+        <div id="resultTable" style="max-height:260px; overflow:auto"></div>
+      </div>
+    </section>
+  </div>
+<script>
+/* Corrected Johnson visualizer script (replace your current <script> block with this) */
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const canvas = $('canvas');
+const N_DEFAULT = 6;
+
+// --- helpers
+function log(msg, type='info'){
+  const d = document.createElement('div');
+  d.textContent = msg;
+  if(type==='err') d.style.color='#fb7185';
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function clearLog(){ logEl.innerHTML=''; }
+function clamp(v, a, b){ return Math.max(a, Math.min(v, b)); } // fixed
+
+// --- parse edges (split on actual newline '\n')
+function parseEdges(txt){
+  const lines = txt.split('\n').map(l=>l.trim()).filter(Boolean);
+  const edges = [];
+  for(const l of lines){
+    const p = l.split(/\s+/);
+    if(p.length < 3) continue;
+    const u = Number(p[0]), v = Number(p[1]), w = Number(p[2]);
+    if(Number.isFinite(u) && Number.isFinite(v) && Number.isFinite(w)) {
+      edges.push({u, v, w});
+    }
+  }
+  return edges;
+}
+
+// --- Bellman-Ford (returns dist or null if negative cycle)
+function bellmanFord(nNodes, edges, s){
+  const INF = Infinity;
+  const dist = Array(nNodes).fill(INF);
+  dist[s] = 0;
+  for(let i=0;i<nNodes-1;i++){
+    let changed=false;
+    for(const e of edges){
+      if(dist[e.u] !== INF && dist[e.u] + e.w < dist[e.v]){
+        dist[e.v] = dist[e.u] + e.w;
+        changed = true;
+      }
+    }
+    if(!changed) break;
+  }
+  for(const e of edges){
+    if(dist[e.u] !== Infinity && dist[e.u] + e.w < dist[e.v]) return null;
+  }
+  return dist;
+}
+
+// --- Dijkstra (returns {dist, parent})
+function dijkstra(nNodes, adj, src){
+  const INF = Infinity;
+  const dist = Array(nNodes).fill(INF);
+  const used = Array(nNodes).fill(false);
+  const parent = Array(nNodes).fill(-1);
+  dist[src] = 0;
+  for(let i=0;i<nNodes;i++){
+    let v = -1;
+    for(let j=0;j<nNodes;j++){
+      if(!used[j] && (v === -1 || dist[j] < dist[v])) v = j;
+    }
+    if(v === -1 || dist[v] === INF) break;
+    used[v] = true;
+    for(const e of adj[v]){
+      if(dist[v] + e.w < dist[e.to]){
+        dist[e.to] = dist[v] + e.w;
+        parent[e.to] = v;
+      }
+    }
+  }
+  return {dist, parent};
+}
+
+// --- Johnson's algorithm (also stores parents for each source)
+function runJohnson(nNodes, edges, stepCallback){
+  const INF = Infinity;
+  const s = nNodes;
+  const edgesWithS = edges.map(e=>({...e}));
+  for(let i=0;i<nNodes;i++) edgesWithS.push({u:s, v:i, w:0});
+  if(stepCallback) stepCallback(`Bellman-Ford from super-source ${s}...`);
+  const h = bellmanFord(nNodes+1, edgesWithS, s);
+  if(!h){ if(stepCallback) stepCallback('Negative cycle detected — aborting.'); return {allPairs:null, parentsAll:null, h:null}; }
+  if(stepCallback) stepCallback(`potentials h[] = [${h.slice(0,nNodes).map(x=>x===INF?'Inf':x).join(', ')}]`);
+
+  // reweight
+  const reweighted = edges.map(e=>({u:e.u, v:e.v, w: e.w + h[e.u] - h[e.v]}));
+  if(stepCallback){
+    stepCallback('Reweighted edges (should be >=0):');
+    for(const r of reweighted) stepCallback(`  ${r.u} -> ${r.v} : ${r.w.toFixed(3)}`);
+  }
+
+  // adjacency
+  const adj = Array.from({length:nNodes}, ()=>[]);
+  for(const r of reweighted) adj[r.u].push({to:r.v, w:r.w, origW: r.w - (h[r.u] - h[r.v])});
+
+  const allPairs = Array.from({length:nNodes}, ()=>Array(nNodes).fill(INF));
+  const parentsAll = Array.from({length:nNodes}, ()=>null);
+
+  for(let u=0; u<nNodes; u++){
+    if(stepCallback) stepCallback(`Dijkstra from ${u}...`);
+    const {dist, parent} = dijkstra(nNodes, adj, u);
+    parentsAll[u] = parent.slice();
+    for(let v=0; v<nNodes; v++){
+      if(dist[v] === INF) allPairs[u][v] = INF;
+      else allPairs[u][v] = dist[v] - h[u] + h[v];
+    }
+  }
+
+  if(stepCallback) stepCallback('Johnson completed.');
+  return {allPairs, parentsAll, h};
+}
+
+/* ===================== SVG drawing + dragging + interactions ===================== */
+const SVG_NS = "http://www.w3.org/2000/svg";
+let nodesPos = [];   // {x,y}
+let nNodes = N_DEFAULT;
+let edges = [];
+let lastResult = {allPairs:null, parentsAll:null};
+
+function clearSVG(){ while(canvas.firstChild) canvas.removeChild(canvas.firstChild); }
+
+function drawGraph(){
+  clearSVG();
+  // make defs
+  const defs = document.createElementNS(SVG_NS,'defs');
+  const marker = document.createElementNS(SVG_NS,'marker');
+  marker.setAttribute('id','arrow'); marker.setAttribute('viewBox','0 0 10 10'); marker.setAttribute('refX','9'); marker.setAttribute('refY','5');
+  marker.setAttribute('markerUnits','strokeWidth'); marker.setAttribute('markerWidth','7'); marker.setAttribute('markerHeight','7'); marker.setAttribute('orient','auto');
+  const markerPath = document.createElementNS(SVG_NS,'path'); markerPath.setAttribute('d','M 0 0 L 10 5 L 0 10 z'); markerPath.setAttribute('fill','#9fb8ff');
+  marker.appendChild(markerPath); defs.appendChild(marker);
+  canvas.appendChild(defs);
+
+  // responsive sizing (viewBox is 0..1000 x 0..600)
+  const W = 1000, H = 600;
+  if(nodesPos.length !== nNodes){
+    // default circle layout
+    nodesPos = [];
+    const cx = W/2, cy = H/2, r = Math.min(240, 40*nNodes);
+    for(let i=0;i<nNodes;i++){
+      const ang = (2*Math.PI*i)/nNodes - Math.PI/2;
+      nodesPos.push({x: cx + r*Math.cos(ang), y: cy + r*Math.sin(ang)});
+    }
+  }
+
+  // edges group (below nodes)
+  const edgesG = document.createElementNS(SVG_NS,'g');
+  edgesG.setAttribute('id','edgesG');
+  edges.forEach((e, idx) => {
+    // guard: skip edge if indices out of range
+    if(e.u < 0 || e.u >= nNodes || e.v < 0 || e.v >= nNodes) return;
+    const from = nodesPos[e.u], to = nodesPos[e.v];
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.hypot(dx,dy) || 1;
+    const offset = 26; // node radius + margin
+    const sx = from.x + (dx/dist)*offset;
+    const sy = from.y + (dy/dist)*offset;
+    const ex = to.x - (dx/dist)*offset;
+    const ey = to.y - (dy/dist)*offset;
+
+    const line = document.createElementNS(SVG_NS,'line');
+    line.setAttribute('x1', sx); line.setAttribute('y1', sy); line.setAttribute('x2', ex); line.setAttribute('y2', ey);
+    line.setAttribute('class','edge'); line.dataset.idx = idx;
+    line.setAttribute('marker-end','url(#arrow)');
+    edgesG.appendChild(line);
+
+    // label
+    const mx = (sx+ex)/2, my = (sy+ey)/2;
+    const t = document.createElementNS(SVG_NS,'text');
+    t.setAttribute('x', mx); t.setAttribute('y', my - 8);
+    t.setAttribute('class','edgeLabel'); t.setAttribute('text-anchor','middle');
+    t.textContent = e.w;
+    edgesG.appendChild(t);
+  });
+  canvas.appendChild(edgesG);
+
+  // nodes (above edges)
+  const nodesG = document.createElementNS(SVG_NS,'g');
+  nodesG.setAttribute('id','nodesG');
+  for(let i=0;i<nNodes;i++){
+    const p = nodesPos[i];
+    const g = document.createElementNS(SVG_NS,'g');
+    g.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+    g.setAttribute('class','nodeGroup'); g.dataset.idx = i;
+
+    const circle = document.createElementNS(SVG_NS,'circle');
+    circle.setAttribute('r', 20); circle.setAttribute('class','nodeCircle'); circle.setAttribute('fill','#0b1224'); circle.setAttribute('stroke','#60a5fa'); circle.setAttribute('stroke-width','1.4');
+    g.appendChild(circle);
+
+    const text = document.createElementNS(SVG_NS,'text');
+    text.setAttribute('y', 6); text.setAttribute('text-anchor','middle'); text.setAttribute('class','nodeText'); text.textContent = i;
+    g.appendChild(text);
+
+    // enable dragging and clicking
+    addDragHandlers(g, i);
+
+    nodesG.appendChild(g);
+  }
+  canvas.appendChild(nodesG);
+}
+
+// --- dragging
+let dragState = null;
+function addDragHandlers(g, idx){
+  g.style.cursor = 'grab';
+  g.addEventListener('pointerdown', (ev)=>{
+    ev.preventDefault();
+    const pt = getMousePos(ev);
+    dragState = { idx, startX: pt.x, startY: pt.y, origX: nodesPos[idx].x, origY: nodesPos[idx].y };
+    try{ g.setPointerCapture(ev.pointerId); }catch(e){}
+  });
+  g.addEventListener('pointermove', (ev)=>{
+    if(!dragState || dragState.idx !== idx) return;
+    const pt = getMousePos(ev);
+    const dx = pt.x - dragState.startX;
+    const dy = pt.y - dragState.startY;
+    nodesPos[idx].x = dragState.origX + dx;
+    nodesPos[idx].y = dragState.origY + dy;
+    // update transform and redraw edges quickly
+    g.setAttribute('transform', `translate(${nodesPos[idx].x}, ${nodesPos[idx].y})`);
+    refreshEdges();
+  });
+  g.addEventListener('pointerup', (ev)=>{ if(dragState) { dragState = null; } try{ g.releasePointerCapture(ev.pointerId); }catch(e){} });
+
+  // click selection for shortest path source/target
+  g.addEventListener('click', (ev)=>{
+    ev.stopPropagation();
+    handleNodeClick(idx);
+  });
+}
+function getMousePos(ev){
+  // using SVG viewBox coordinates (1000x600)
+  const rect = canvas.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * (1000 / rect.width);
+  const y = (ev.clientY - rect.top) * (600 / rect.height);
+  return {x,y};
+}
+function refreshEdges(){
+  const edgesG = canvas.querySelector('#edgesG');
+  if(!edgesG) return;
+  // update positions of each line and labels
+  let li = 0;
+  edges.forEach((e, idx)=>{
+    const from = nodesPos[e.u], to = nodesPos[e.v];
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.hypot(dx,dy) || 1;
+    const offset = 26;
+    const sx = from.x + (dx/dist)*offset;
+    const sy = from.y + (dy/dist)*offset;
+    const ex = to.x - (dx/dist)*offset;
+    const ey = to.y - (dy/dist)*offset;
+    const line = edgesG.querySelectorAll('line')[li];
+    const label = edgesG.querySelectorAll('text')[li];
+    if(line){
+      line.setAttribute('x1', sx); line.setAttribute('y1', sy); line.setAttribute('x2', ex); line.setAttribute('y2', ey);
+    }
+    if(label){
+      label.setAttribute('x', (sx+ex)/2); label.setAttribute('y', (sy+ey)/2 - 8);
+    }
+    li++;
+  });
+}
+
+// --- path selection / highlighting
+let selected = { src: null, dst: null };
+function handleNodeClick(idx){
+  if(selected.src === null) { selected.src = idx; markSelected(); log(`Selected source ${idx}`); return; }
+  if(selected.src !== null && selected.dst === null){
+    if(idx === selected.src){ selected.src = null; selected.dst = null; markSelected(); log('Cleared selection'); return; }
+    selected.dst = idx; log(`Selected target ${idx}`);
+    markSelected();
+    showPath(selected.src, selected.dst);
+    return;
+  }
+  // both set -> start over
+  selected.src = idx; selected.dst = null; markSelected(); log(`Selected source ${idx}`);
+}
+
+function markSelected(){
+  // remove existing selectedNode styling
+  canvas.querySelectorAll('circle').forEach(c=> c.classList.remove('selectedNode'));
+  if(selected.src !== null){
+    const nodes = canvas.querySelectorAll('#nodesG > g');
+    const g = Array.from(nodes).find(x => Number(x.dataset.idx) === selected.src);
+    if(g) g.querySelector('circle').classList.add('selectedNode');
+  }
+  if(selected.dst !== null){
+    const nodes = canvas.querySelectorAll('#nodesG > g');
+    const g = Array.from(nodes).find(x => Number(x.dataset.idx) === selected.dst);
+    if(g) g.querySelector('circle').classList.add('selectedNode');
+  }
+}
+
+function showPath(src, dst){
+  if(!lastResult || !lastResult.allPairs) { log('Run algorithm first to compute paths.', 'err'); return; }
+  const parents = lastResult.parentsAll;
+  if(!parents || !parents[src]){ log('No parent info available.', 'err'); return; }
+  const INF = Infinity;
+  const cost = lastResult.allPairs[src][dst];
+  if(cost === INF){ $('pathList').textContent = 'No path (∞)'; $('pathCost').textContent = 'Cost: ∞'; clearHighlight(); return; }
+
+  // reconstruct path using parents (parents are for reweighted graph; they chain using nodes indices)
+  let cur = dst, path = [dst];
+  const parent = parents[src];
+  // If parent chain contains -1 before reaching src => unreachable
+  let steps = 0;
+  while(cur !== src && parent[cur] !== -1 && steps < 1000){
+    cur = parent[cur];
+    path.push(cur);
+    steps++;
+  }
+  path.reverse();
+  $('pathList').textContent = 'Path: ' + path.join(' → ');
+  $('pathCost').textContent = `Cost: ${Number.isFinite(cost) ? cost.toFixed(3) : cost}`;
+  highlightPathEdges(path);
+}
+
+function clearHighlight(){
+  canvas.querySelectorAll('.edge').forEach(l => l.classList.remove('pathEdge'));
+  canvas.querySelectorAll('line').forEach(l => l.classList.remove('highlight'));
+}
+
+// highlight edges along path (path is list of node indices)
+function highlightPathEdges(path){
+  clearHighlight();
+  // for each consecutive pair u->v, find the corresponding edge element(s) and mark them
+  for(let i=0;i<path.length-1;i++){
+    const u = path[i], v = path[i+1];
+    // find first matching edge (u->v) by scanning edges array
+    for(let j=0;j<edges.length;j++){
+      const e = edges[j];
+      if(e.u === u && e.v === v){
+        const lines = canvas.querySelectorAll('#edgesG line');
+        const line = lines[j];
+        if(line) line.classList.add('pathEdge');
+        break;
+      }
+    }
+  }
+}
+
+/* =================== UI wiring and behaviors =================== */
+
+function renderMatrix(allPairs){
+  const wrap = $('resultTable'); wrap.innerHTML = '';
+  if(!allPairs){ wrap.innerHTML = '<div class="small muted">Negative cycle detected — no valid all-pairs matrix.</div>'; return; }
+  const n = allPairs.length;
+  const tbl = document.createElement('table');
+  const thead = document.createElement('thead'); const thr = document.createElement('tr');
+  thr.innerHTML = '<th>From \\ To</th>' + Array.from({length:n}).map((_,i)=>`<th>${i}</th>`).join('');
+  thead.appendChild(thr); tbl.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  for(let i=0;i<n;i++){
+    const tr = document.createElement('tr');
+    const row = [ `<td><strong>${i}</strong></td>` ];
+    for(let j=0;j<n;j++){
+      const v = allPairs[i][j]; row.push(`<td>${v===Infinity ? '∞' : Number.isFinite(v) ? v.toFixed(3) : v}</td>`);
+    }
+    tr.innerHTML = row.join('');
+    tbody.appendChild(tr);
+  }
+  tbl.appendChild(tbody); wrap.appendChild(tbl);
+}
+
+function exportCSV(allPairs){
+  if(!allPairs){ log('Nothing to export (negative cycle?).', 'err'); return; }
+  const n = allPairs.length;
+  let csv = ['From/To,' + Array.from({length:n}).map((_,i)=>i).join(',')];
+  for(let i=0;i<n;i++){
+    const row = [i].concat(allPairs[i].map(v => v===Infinity ? 'INF' : Number.isFinite(v) ? v.toFixed(6) : v));
+    csv.push(row.join(','));
+  }
+  const blob = new Blob([csv.join('\n')], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'johnson_matrix.csv'; a.textContent='Download CSV';
+  $('downloadArea').innerHTML=''; $('downloadArea').appendChild(a);
+}
+
+// --- main run button
+$('runBtn').addEventListener('click', ()=>{
+  clearLog();
+  selected.src = selected.dst = null; markSelected(); clearHighlight();
+  nNodes = Math.max(1, Math.floor(Number($('nInput').value) || N_DEFAULT));
+  edges = parseEdges($('edgeInput').value);
+  log(`Vertices: ${nNodes} • Edges: ${edges.length}`);
+  // draw initial
+  nodesPos = []; // recalc layout
+  drawGraph();
+  // run Johnson
+  const res = runJohnson(nNodes, edges, (m)=> log(m));
+  lastResult = { allPairs: res.allPairs, parentsAll: res.parentsAll };
+  renderMatrix(res.allPairs);
+  log('Done.');
+});
+
+// step button: logs slowly
+$('stepBtn').addEventListener('click', ()=>{
+  clearLog();
+  selected.src = selected.dst = null; markSelected(); clearHighlight();
+  nNodes = Math.max(1, Math.floor(Number($('nInput').value) || N_DEFAULT));
+  edges = parseEdges($('edgeInput').value);
+  nodesPos = [];
+  drawGraph();
+  const messages = [];
+  const res = runJohnson(nNodes, edges, (m)=> messages.push(m));
+  // show messages with interval
+  let i=0; function showNext(){ if(i>=messages.length) return; log(messages[i++]); setTimeout(showNext, 350); }
+  showNext();
+  lastResult = { allPairs: res.allPairs, parentsAll: res.parentsAll };
+  renderMatrix(res.allPairs);
+});
+
+// reset
+$('resetBtn').addEventListener('click', ()=>{
+  clearLog(); $('pathList').textContent='Path: —'; $('pathCost').textContent='Cost: —';
+  $('downloadArea').innerHTML=''; $('resultTable').innerHTML=''; selected.src=selected.dst=null; markSelected();
+  nodesPos = []; nNodes = Math.max(1, Math.floor(Number($('nInput').value)||N_DEFAULT)); edges = parseEdges($('edgeInput').value); drawGraph();
+});
+
+// clear log
+$('clearLog').addEventListener('click', clearLog);
+
+// show matrix button
+$('showMatrix').addEventListener('click', ()=>{ if(lastResult && lastResult.allPairs) renderMatrix(lastResult.allPairs); else log('No matrix yet — run algorithm first.', 'err'); });
+
+// export csv
+$('exportCSV').addEventListener('click', ()=> exportCSV(lastResult.allPairs));
+
+// preset load
+$('loadPreset').addEventListener('click', ()=>{
+  const v = $('presetSelect').value;
+  if(v==='sparse'){
+    $('nInput').value = 6;
+    $('edgeInput').value = '0 1 7\n0 2 9\n0 5 14\n1 2 10\n1 3 15\n2 3 11\n2 5 2\n3 4 6\n4 5 9';
+  }else if(v==='negEdge'){
+    $('nInput').value = 5;
+    $('edgeInput').value = '0 1 4\n0 2 2\n1 2 -3\n2 3 2\n3 4 3';
+  }else if(v==='negCycle'){
+    $('nInput').value = 3;
+    $('edgeInput').value = '0 1 1\n1 2 -2\n2 0 -2';
+  }
+  log('Preset loaded. Click Run.');
+});
+
+// file upload
+$('fileInput').addEventListener('change', (ev)=>{
+  const f = ev.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = e => { $('edgeInput').value = e.target.result; log('File loaded into edges.'); };
+  reader.readAsText(f);
+});
+
+// initial draw
+(function init(){
+  nNodes = Math.max(1, Math.floor(Number($('nInput').value) || N_DEFAULT));
+  edges = parseEdges($('edgeInput').value);
+  drawGraph();
+})();
+</script>
+<script>
+/* Corrected Johnson visualizer script (replace your current <script> block with this) */
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const canvas = $('canvas');
+const N_DEFAULT = 6;
+
+// --- helpers
+function log(msg, type='info'){
+  const d = document.createElement('div');
+  d.textContent = msg;
+  if(type==='err') d.style.color='#fb7185';
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function clearLog(){ logEl.innerHTML=''; }
+function clamp(v, a, b){ return Math.max(a, Math.min(v, b)); } // fixed
+
+// --- parse edges (split on actual newline '\n')
+function parseEdges(txt){
+  const lines = txt.split('\n').map(l=>l.trim()).filter(Boolean);
+  const edges = [];
+  for(const l of lines){
+    const p = l.split(/\s+/);
+    if(p.length < 3) continue;
+    const u = Number(p[0]), v = Number(p[1]), w = Number(p[2]);
+    if(Number.isFinite(u) && Number.isFinite(v) && Number.isFinite(w)) {
+      edges.push({u, v, w});
+    }
+  }
+  return edges;
+}
+
+// --- Bellman-Ford (returns dist or null if negative cycle)
+function bellmanFord(nNodes, edges, s){
+  const INF = Infinity;
+  const dist = Array(nNodes).fill(INF);
+  dist[s] = 0;
+  for(let i=0;i<nNodes-1;i++){
+    let changed=false;
+    for(const e of edges){
+      if(dist[e.u] !== INF && dist[e.u] + e.w < dist[e.v]){
+        dist[e.v] = dist[e.u] + e.w;
+        changed = true;
+      }
+    }
+    if(!changed) break;
+  }
+  for(const e of edges){
+    if(dist[e.u] !== Infinity && dist[e.u] + e.w < dist[e.v]) return null;
+  }
+  return dist;
+}
+
+// --- Dijkstra (returns {dist, parent})
+function dijkstra(nNodes, adj, src){
+  const INF = Infinity;
+  const dist = Array(nNodes).fill(INF);
+  const used = Array(nNodes).fill(false);
+  const parent = Array(nNodes).fill(-1);
+  dist[src] = 0;
+  for(let i=0;i<nNodes;i++){
+    let v = -1;
+    for(let j=0;j<nNodes;j++){
+      if(!used[j] && (v === -1 || dist[j] < dist[v])) v = j;
+    }
+    if(v === -1 || dist[v] === INF) break;
+    used[v] = true;
+    for(const e of adj[v]){
+      if(dist[v] + e.w < dist[e.to]){
+        dist[e.to] = dist[v] + e.w;
+        parent[e.to] = v;
+      }
+    }
+  }
+  return {dist, parent};
+}
+
+// --- Johnson's algorithm (also stores parents for each source)
+function runJohnson(nNodes, edges, stepCallback){
+  const INF = Infinity;
+  const s = nNodes;
+  const edgesWithS = edges.map(e=>({...e}));
+  for(let i=0;i<nNodes;i++) edgesWithS.push({u:s, v:i, w:0});
+  if(stepCallback) stepCallback(`Bellman-Ford from super-source ${s}...`);
+  const h = bellmanFord(nNodes+1, edgesWithS, s);
+  if(!h){ if(stepCallback) stepCallback('Negative cycle detected — aborting.'); return {allPairs:null, parentsAll:null, h:null}; }
+  if(stepCallback) stepCallback(`potentials h[] = [${h.slice(0,nNodes).map(x=>x===INF?'Inf':x).join(', ')}]`);
+
+  // reweight
+  const reweighted = edges.map(e=>({u:e.u, v:e.v, w: e.w + h[e.u] - h[e.v]}));
+  if(stepCallback){
+    stepCallback('Reweighted edges (should be >=0):');
+    for(const r of reweighted) stepCallback(`  ${r.u} -> ${r.v} : ${r.w.toFixed(3)}`);
+  }
+
+  // adjacency
+  const adj = Array.from({length:nNodes}, ()=>[]);
+  for(const r of reweighted) adj[r.u].push({to:r.v, w:r.w, origW: r.w - (h[r.u] - h[r.v])});
+
+  const allPairs = Array.from({length:nNodes}, ()=>Array(nNodes).fill(INF));
+  const parentsAll = Array.from({length:nNodes}, ()=>null);
+
+  for(let u=0; u<nNodes; u++){
+    if(stepCallback) stepCallback(`Dijkstra from ${u}...`);
+    const {dist, parent} = dijkstra(nNodes, adj, u);
+    parentsAll[u] = parent.slice();
+    for(let v=0; v<nNodes; v++){
+      if(dist[v] === INF) allPairs[u][v] = INF;
+      else allPairs[u][v] = dist[v] - h[u] + h[v];
+    }
+  }
+
+  if(stepCallback) stepCallback('Johnson completed.');
+  return {allPairs, parentsAll, h};
+}
+
+/* ===================== SVG drawing + dragging + interactions ===================== */
+const SVG_NS = "http://www.w3.org/2000/svg";
+let nodesPos = [];   // {x,y}
+let nNodes = N_DEFAULT;
+let edges = [];
+let lastResult = {allPairs:null, parentsAll:null};
+
+function clearSVG(){ while(canvas.firstChild) canvas.removeChild(canvas.firstChild); }
+
+function drawGraph(){
+  clearSVG();
+  // make defs
+  const defs = document.createElementNS(SVG_NS,'defs');
+  const marker = document.createElementNS(SVG_NS,'marker');
+  marker.setAttribute('id','arrow'); marker.setAttribute('viewBox','0 0 10 10'); marker.setAttribute('refX','9'); marker.setAttribute('refY','5');
+  marker.setAttribute('markerUnits','strokeWidth'); marker.setAttribute('markerWidth','7'); marker.setAttribute('markerHeight','7'); marker.setAttribute('orient','auto');
+  const markerPath = document.createElementNS(SVG_NS,'path'); markerPath.setAttribute('d','M 0 0 L 10 5 L 0 10 z'); markerPath.setAttribute('fill','#9fb8ff');
+  marker.appendChild(markerPath); defs.appendChild(marker);
+  canvas.appendChild(defs);
+
+  // responsive sizing (viewBox is 0..1000 x 0..600)
+  const W = 1000, H = 600;
+  if(nodesPos.length !== nNodes){
+    // default circle layout
+    nodesPos = [];
+    const cx = W/2, cy = H/2, r = Math.min(240, 40*nNodes);
+    for(let i=0;i<nNodes;i++){
+      const ang = (2*Math.PI*i)/nNodes - Math.PI/2;
+      nodesPos.push({x: cx + r*Math.cos(ang), y: cy + r*Math.sin(ang)});
+    }
+  }
+
+  // edges group (below nodes)
+  const edgesG = document.createElementNS(SVG_NS,'g');
+  edgesG.setAttribute('id','edgesG');
+  edges.forEach((e, idx) => {
+    // guard: skip edge if indices out of range
+    if(e.u < 0 || e.u >= nNodes || e.v < 0 || e.v >= nNodes) return;
+    const from = nodesPos[e.u], to = nodesPos[e.v];
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.hypot(dx,dy) || 1;
+    const offset = 26; // node radius + margin
+    const sx = from.x + (dx/dist)*offset;
+    const sy = from.y + (dy/dist)*offset;
+    const ex = to.x - (dx/dist)*offset;
+    const ey = to.y - (dy/dist)*offset;
+
+    const line = document.createElementNS(SVG_NS,'line');
+    line.setAttribute('x1', sx); line.setAttribute('y1', sy); line.setAttribute('x2', ex); line.setAttribute('y2', ey);
+    line.setAttribute('class','edge'); line.dataset.idx = idx;
+    line.setAttribute('marker-end','url(#arrow)');
+    edgesG.appendChild(line);
+
+    // label
+    const mx = (sx+ex)/2, my = (sy+ey)/2;
+    const t = document.createElementNS(SVG_NS,'text');
+    t.setAttribute('x', mx); t.setAttribute('y', my - 8);
+    t.setAttribute('class','edgeLabel'); t.setAttribute('text-anchor','middle');
+    t.textContent = e.w;
+    edgesG.appendChild(t);
+  });
+  canvas.appendChild(edgesG);
+
+  // nodes (above edges)
+  const nodesG = document.createElementNS(SVG_NS,'g');
+  nodesG.setAttribute('id','nodesG');
+  for(let i=0;i<nNodes;i++){
+    const p = nodesPos[i];
+    const g = document.createElementNS(SVG_NS,'g');
+    g.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+    g.setAttribute('class','nodeGroup'); g.dataset.idx = i;
+
+    const circle = document.createElementNS(SVG_NS,'circle');
+    circle.setAttribute('r', 20); circle.setAttribute('class','nodeCircle'); circle.setAttribute('fill','#0b1224'); circle.setAttribute('stroke','#60a5fa'); circle.setAttribute('stroke-width','1.4');
+    g.appendChild(circle);
+
+    const text = document.createElementNS(SVG_NS,'text');
+    text.setAttribute('y', 6); text.setAttribute('text-anchor','middle'); text.setAttribute('class','nodeText'); text.textContent = i;
+    g.appendChild(text);
+
+    // enable dragging and clicking
+    addDragHandlers(g, i);
+
+    nodesG.appendChild(g);
+  }
+  canvas.appendChild(nodesG);
+}
+
+// --- dragging
+let dragState = null;
+function addDragHandlers(g, idx){
+  g.style.cursor = 'grab';
+  g.addEventListener('pointerdown', (ev)=>{
+    ev.preventDefault();
+    const pt = getMousePos(ev);
+    dragState = { idx, startX: pt.x, startY: pt.y, origX: nodesPos[idx].x, origY: nodesPos[idx].y };
+    try{ g.setPointerCapture(ev.pointerId); }catch(e){}
+  });
+  g.addEventListener('pointermove', (ev)=>{
+    if(!dragState || dragState.idx !== idx) return;
+    const pt = getMousePos(ev);
+    const dx = pt.x - dragState.startX;
+    const dy = pt.y - dragState.startY;
+    nodesPos[idx].x = dragState.origX + dx;
+    nodesPos[idx].y = dragState.origY + dy;
+    // update transform and redraw edges quickly
+    g.setAttribute('transform', `translate(${nodesPos[idx].x}, ${nodesPos[idx].y})`);
+    refreshEdges();
+  });
+  g.addEventListener('pointerup', (ev)=>{ if(dragState) { dragState = null; } try{ g.releasePointerCapture(ev.pointerId); }catch(e){} });
+
+  // click selection for shortest path source/target
+  g.addEventListener('click', (ev)=>{
+    ev.stopPropagation();
+    handleNodeClick(idx);
+  });
+}
+function getMousePos(ev){
+  // using SVG viewBox coordinates (1000x600)
+  const rect = canvas.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * (1000 / rect.width);
+  const y = (ev.clientY - rect.top) * (600 / rect.height);
+  return {x,y};
+}
+function refreshEdges(){
+  const edgesG = canvas.querySelector('#edgesG');
+  if(!edgesG) return;
+  // update positions of each line and labels
+  let li = 0;
+  edges.forEach((e, idx)=>{
+    const from = nodesPos[e.u], to = nodesPos[e.v];
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.hypot(dx,dy) || 1;
+    const offset = 26;
+    const sx = from.x + (dx/dist)*offset;
+    const sy = from.y + (dy/dist)*offset;
+    const ex = to.x - (dx/dist)*offset;
+    const ey = to.y - (dy/dist)*offset;
+    const line = edgesG.querySelectorAll('line')[li];
+    const label = edgesG.querySelectorAll('text')[li];
+    if(line){
+      line.setAttribute('x1', sx); line.setAttribute('y1', sy); line.setAttribute('x2', ex); line.setAttribute('y2', ey);
+    }
+    if(label){
+      label.setAttribute('x', (sx+ex)/2); label.setAttribute('y', (sy+ey)/2 - 8);
+    }
+    li++;
+  });
+}
+
+// --- path selection / highlighting
+let selected = { src: null, dst: null };
+function handleNodeClick(idx){
+  if(selected.src === null) { selected.src = idx; markSelected(); log(`Selected source ${idx}`); return; }
+  if(selected.src !== null && selected.dst === null){
+    if(idx === selected.src){ selected.src = null; selected.dst = null; markSelected(); log('Cleared selection'); return; }
+    selected.dst = idx; log(`Selected target ${idx}`);
+    markSelected();
+    showPath(selected.src, selected.dst);
+    return;
+  }
+  // both set -> start over
+  selected.src = idx; selected.dst = null; markSelected(); log(`Selected source ${idx}`);
+}
+
+function markSelected(){
+  // remove existing selectedNode styling
+  canvas.querySelectorAll('circle').forEach(c=> c.classList.remove('selectedNode'));
+  if(selected.src !== null){
+    const nodes = canvas.querySelectorAll('#nodesG > g');
+    const g = Array.from(nodes).find(x => Number(x.dataset.idx) === selected.src);
+    if(g) g.querySelector('circle').classList.add('selectedNode');
+  }
+  if(selected.dst !== null){
+    const nodes = canvas.querySelectorAll('#nodesG > g');
+    const g = Array.from(nodes).find(x => Number(x.dataset.idx) === selected.dst);
+    if(g) g.querySelector('circle').classList.add('selectedNode');
+  }
+}
+
+function showPath(src, dst){
+  if(!lastResult || !lastResult.allPairs) { log('Run algorithm first to compute paths.', 'err'); return; }
+  const parents = lastResult.parentsAll;
+  if(!parents || !parents[src]){ log('No parent info available.', 'err'); return; }
+  const INF = Infinity;
+  const cost = lastResult.allPairs[src][dst];
+  if(cost === INF){ $('pathList').textContent = 'No path (∞)'; $('pathCost').textContent = 'Cost: ∞'; clearHighlight(); return; }
+
+  // reconstruct path using parents (parents are for reweighted graph; they chain using nodes indices)
+  let cur = dst, path = [dst];
+  const parent = parents[src];
+  // If parent chain contains -1 before reaching src => unreachable
+  let steps = 0;
+  while(cur !== src && parent[cur] !== -1 && steps < 1000){
+    cur = parent[cur];
+    path.push(cur);
+    steps++;
+  }
+  path.reverse();
+  $('pathList').textContent = 'Path: ' + path.join(' → ');
+  $('pathCost').textContent = `Cost: ${Number.isFinite(cost) ? cost.toFixed(3) : cost}`;
+  highlightPathEdges(path);
+}
+
+function clearHighlight(){
+  canvas.querySelectorAll('.edge').forEach(l => l.classList.remove('pathEdge'));
+  canvas.querySelectorAll('line').forEach(l => l.classList.remove('highlight'));
+}
+
+// highlight edges along path (path is list of node indices)
+function highlightPathEdges(path){
+  clearHighlight();
+  // for each consecutive pair u->v, find the corresponding edge element(s) and mark them
+  for(let i=0;i<path.length-1;i++){
+    const u = path[i], v = path[i+1];
+    // find first matching edge (u->v) by scanning edges array
+    for(let j=0;j<edges.length;j++){
+      const e = edges[j];
+      if(e.u === u && e.v === v){
+        const lines = canvas.querySelectorAll('#edgesG line');
+        const line = lines[j];
+        if(line) line.classList.add('pathEdge');
+        break;
+      }
+    }
+  }
+}
+
+/* =================== UI wiring and behaviors =================== */
+
+function renderMatrix(allPairs){
+  const wrap = $('resultTable'); wrap.innerHTML = '';
+  if(!allPairs){ wrap.innerHTML = '<div class="small muted">Negative cycle detected — no valid all-pairs matrix.</div>'; return; }
+  const n = allPairs.length;
+  const tbl = document.createElement('table');
+  const thead = document.createElement('thead'); const thr = document.createElement('tr');
+  thr.innerHTML = '<th>From \\ To</th>' + Array.from({length:n}).map((_,i)=>`<th>${i}</th>`).join('');
+  thead.appendChild(thr); tbl.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  for(let i=0;i<n;i++){
+    const tr = document.createElement('tr');
+    const row = [ `<td><strong>${i}</strong></td>` ];
+    for(let j=0;j<n;j++){
+      const v = allPairs[i][j]; row.push(`<td>${v===Infinity ? '∞' : Number.isFinite(v) ? v.toFixed(3) : v}</td>`);
+    }
+    tr.innerHTML = row.join('');
+    tbody.appendChild(tr);
+  }
+  tbl.appendChild(tbody); wrap.appendChild(tbl);
+}
+
+function exportCSV(allPairs){
+  if(!allPairs){ log('Nothing to export (negative cycle?).', 'err'); return; }
+  const n = allPairs.length;
+  let csv = ['From/To,' + Array.from({length:n}).map((_,i)=>i).join(',')];
+  for(let i=0;i<n;i++){
+    const row = [i].concat(allPairs[i].map(v => v===Infinity ? 'INF' : Number.isFinite(v) ? v.toFixed(6) : v));
+    csv.push(row.join(','));
+  }
+  const blob = new Blob([csv.join('\n')], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'johnson_matrix.csv'; a.textContent='Download CSV';
+  $('downloadArea').innerHTML=''; $('downloadArea').appendChild(a);
+}
+
+// --- main run button
+$('runBtn').addEventListener('click', ()=>{
+  clearLog();
+  selected.src = selected.dst = null; markSelected(); clearHighlight();
+  nNodes = Math.max(1, Math.floor(Number($('nInput').value) || N_DEFAULT));
+  edges = parseEdges($('edgeInput').value);
+  log(`Vertices: ${nNodes} • Edges: ${edges.length}`);
+  // draw initial
+  nodesPos = []; // recalc layout
+  drawGraph();
+  // run Johnson
+  const res = runJohnson(nNodes, edges, (m)=> log(m));
+  lastResult = { allPairs: res.allPairs, parentsAll: res.parentsAll };
+  renderMatrix(res.allPairs);
+  log('Done.');
+});
+
+// step button: logs slowly
+$('stepBtn').addEventListener('click', ()=>{
+  clearLog();
+  selected.src = selected.dst = null; markSelected(); clearHighlight();
+  nNodes = Math.max(1, Math.floor(Number($('nInput').value) || N_DEFAULT));
+  edges = parseEdges($('edgeInput').value);
+  nodesPos = [];
+  drawGraph();
+  const messages = [];
+  const res = runJohnson(nNodes, edges, (m)=> messages.push(m));
+  // show messages with interval
+  let i=0; function showNext(){ if(i>=messages.length) return; log(messages[i++]); setTimeout(showNext, 350); }
+  showNext();
+  lastResult = { allPairs: res.allPairs, parentsAll: res.parentsAll };
+  renderMatrix(res.allPairs);
+});
+
+// reset
+$('resetBtn').addEventListener('click', ()=>{
+  clearLog(); $('pathList').textContent='Path: —'; $('pathCost').textContent='Cost: —';
+  $('downloadArea').innerHTML=''; $('resultTable').innerHTML=''; selected.src=selected.dst=null; markSelected();
+  nodesPos = []; nNodes = Math.max(1, Math.floor(Number($('nInput').value)||N_DEFAULT)); edges = parseEdges($('edgeInput').value); drawGraph();
+});
+
+// clear log
+$('clearLog').addEventListener('click', clearLog);
+
+// show matrix button
+$('showMatrix').addEventListener('click', ()=>{ if(lastResult && lastResult.allPairs) renderMatrix(lastResult.allPairs); else log('No matrix yet — run algorithm first.', 'err'); });
+
+// export csv
+$('exportCSV').addEventListener('click', ()=> exportCSV(lastResult.allPairs));
+
+// preset load
+$('loadPreset').addEventListener('click', ()=>{
+  const v = $('presetSelect').value;
+  if(v==='sparse'){
+    $('nInput').value = 6;
+    $('edgeInput').value = '0 1 7\n0 2 9\n0 5 14\n1 2 10\n1 3 15\n2 3 11\n2 5 2\n3 4 6\n4 5 9';
+  }else if(v==='negEdge'){
+    $('nInput').value = 5;
+    $('edgeInput').value = '0 1 4\n0 2 2\n1 2 -3\n2 3 2\n3 4 3';
+  }else if(v==='negCycle'){
+    $('nInput').value = 3;
+    $('edgeInput').value = '0 1 1\n1 2 -2\n2 0 -2';
+  }
+  log('Preset loaded. Click Run.');
+});
+
+// file upload
+$('fileInput').addEventListener('change', (ev)=>{
+  const f = ev.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = e => { $('edgeInput').value = e.target.result; log('File loaded into edges.'); };
+  reader.readAsText(f);
+});
+
+// initial draw
+(function init(){
+  nNodes = Math.max(1, Math.floor(Number($('nInput').value) || N_DEFAULT));
+  edges = parseEdges($('edgeInput').value);
+  drawGraph();
+})();
+</script>
+
+
+</body>
+</html>
